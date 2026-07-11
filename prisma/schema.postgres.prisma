@@ -1,0 +1,140 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // Works with both SQLite (local dev) and PostgreSQL (production).
+  // Switch by setting DATABASE_URL:
+  //   SQLite:      file:/path/to/custom.db
+  //   PostgreSQL:  postgresql://user:pass@host:5432/dbname
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  username     String   @unique
+  displayName  String?
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  channel  Channel?
+  sessions Session[]
+  likes    Like[]
+}
+
+model Channel {
+  id             String   @id @default(cuid())
+  name           String
+  slug           String   @unique
+  description    String   @default("")
+  category       String   @default("General")
+  tags           String   @default("")
+  avatarColor    String   @default("#10b981")
+  logoFileId     String?  @unique
+  backgroundFileId String? @unique
+  isPublic       Boolean  @default(true)
+  subscriberCount Int    @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ownerId String @unique
+  owner   User   @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  posts          Post[]
+  logoFile       FileAsset? @relation("ChannelLogo", fields: [logoFileId], references: [id], onDelete: SetNull)
+  backgroundFile FileAsset? @relation("ChannelBackground", fields: [backgroundFileId], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([isPublic])
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  channelId String
+  title     String   @default("")
+  content   String   @default("")
+  tags      String   @default("")
+  accentColor String @default("#10b981")
+  background  String @default("none")   // none | solid | gradient
+  textAlign   String @default("left")   // left | center
+  layout      String @default("classic") // classic | media-top | media-left | media-right | media-bg
+  imageFit    String @default("cover")   // cover | contain
+  galleryLayout String @default("auto")  // auto | masonry | stack
+  status    String   @default("published") // published | draft
+  pinned    Boolean  @default(false)
+  commentsEnabled Boolean @default(true)
+  likeCount Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  channel Channel     @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  images  PostImage[]
+  likes   Like[]
+
+  @@index([channelId])
+  @@index([status])
+  @@index([pinned])
+}
+
+model PostImage {
+  id       String @id @default(cuid())
+  postId   String
+  fileId   String
+  order    Int    @default(0)
+
+  post Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  file FileAsset @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  @@index([postId])
+}
+
+// Centralised file storage: binary content + metadata, fully in the database.
+// This keeps all user data compact and portable (one DB file/connection).
+model FileAsset {
+  id        String   @id @default(cuid())
+  filename  String   @default("")
+  mimeType  String   @default("application/octet-stream")
+  size      Int      @default(0)
+  // Bytes type maps to BLOB (SQLite) / BYTEA (PostgreSQL).
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  channelLogo       Channel? @relation("ChannelLogo")
+  channelBackground Channel? @relation("ChannelBackground")
+  postImages        PostImage[]
+
+  @@index([createdAt])
+}
+
+// Per-user like tracking. The unique constraint guarantees one like per user per post.
+model Like {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
+}

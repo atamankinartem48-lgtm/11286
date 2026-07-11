@@ -1,0 +1,39 @@
+# TVWave — production systemd service template
+#
+# Install:
+#   1. Build the app:        bun run build
+#   2. Push DB schema:        bun run db:push
+#   3. Copy this file to:     /etc/systemd/system/tvwave.service  (edit paths/user)
+#   4. Enable + start:        sudo systemctl enable --now tvwave
+#
+# Logs:   journalctl -u tvwave -f
+# Status: systemctl status tvwave
+# Restart after deploy:  sudo systemctl restart tvwave
+
+[Unit]
+Description=TVWave — Channel Platform (Next.js production)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=simple
+User=tvwave
+Group=tvwave
+WorkingDirectory=/opt/tvwave
+EnvironmentFile=/opt/tvwave/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/bun /opt/tvwave/.next/standalone/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+# Hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/tvwave/db
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+# Nixpacks config for Railway — uses Bun as the runtime.
+[phases.setup]
+nixPkgs = ["bun"]
+
+[phases.install]
+cmds = ["bun install --frozen-lockfile"]
+
+[phases.build]
+cmds = ["bun run railway:build"]
+
+[start]
+cmd = "bun run railway:start"
